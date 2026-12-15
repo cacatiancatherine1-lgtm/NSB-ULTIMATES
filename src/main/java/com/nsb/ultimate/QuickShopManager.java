@@ -1,28 +1,26 @@
 package com.nsb.ultimate;
 
+import io.papermc.paper.dialog.Dialog;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickCallback;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.Listener;
-import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
 import java.lang.reflect.Method;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.time.Duration;
+import java.util.*;
 
-public final class QuickShopManager implements Listener {
-
+public final class QuickShopManager {
     private final NSBUltimate plugin;
 
     public QuickShopManager(NSBUltimate plugin) {
@@ -30,172 +28,166 @@ public final class QuickShopManager implements Listener {
     }
 
     public void open(Player player) {
-        int size = plugin.getConfig().getInt("quick-shop.size", 54);
-        size = Math.max(9, Math.min(54, size));
-        size -= size % 9;
-
-        String title = color(plugin.getConfig().getString("quick-shop.title", "&8Quick Shop"));
-        ShopHolder holder = new ShopHolder();
-        Inventory inventory = Bukkit.createInventory(holder, size, title);
-        holder.inventory = inventory;
-
-        ConfigurationSection items = plugin.getConfig().getConfigurationSection("quick-shop.items");
-        if (items != null) {
-            for (String key : items.getKeys(false)) {
-                ConfigurationSection item = items.getConfigurationSection(key);
-                if (item == null) continue;
-
-                Material material = Material.matchMaterial(item.getString("material", ""));
-                int slot = item.getInt("slot", -1);
-                int amount = Math.max(1, item.getInt("amount", 1));
-                if (material == null || slot < 0 || slot >= size) continue;
-
-                ItemStack display = new ItemStack(material, Math.min(amount, material.getMaxStackSize()));
-                ItemMeta meta = display.getItemMeta();
-                if (meta != null) {
-                    meta.setDisplayName(color(item.getString("name", "&f" + key)));
-                    List<String> lore = new ArrayList<>();
-                    for (String line : item.getStringList("lore")) lore.add(color(line));
-                    meta.setLore(lore);
-                    display.setItemMeta(meta);
-                }
-                inventory.setItem(slot, display);
-                holder.products.put(slot, new Product(material, amount,
-                        item.getDouble("price", 0.0), item.getString("name", key)));
-            }
+        Map<String, List<Product>> categories = loadProducts();
+        if (categories.isEmpty()) {
+            player.sendMessage(Component.text("Quick Shop has no valid items configured."));
+            return;
         }
-
-        player.openInventory(inventory);
+        List<ActionButton> buttons = new ArrayList<>();
+        categories.forEach((category, products) ->
+                buttons.add(button(category + " (" + products.size() + ")", player,
+                        () -> openCategory(player, category, products))));
+        player.showDialog(createDialog("Quick Shop", "Choose a category.", buttons));
     }
 
-    @EventHandler
-    public void onInventoryClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player)) return;
-        if (!(event.getInventory().getHolder() instanceof ShopHolder holder)) return;
-
-        event.setCancelled(true);
-        if (event.getClickedInventory() != event.getInventory()) return;
-
-        Product product = holder.products.get(event.getSlot());
-        if (product == null) return;
-
-        if (product.price <= 0.0) {
-            player.sendMessage(color("&cThis item has an invalid price."));
-            return;
+    private void openCategory(Player player, String category, List<Product> products) {
+        List<ActionButton> buttons = new ArrayList<>();
+        for (Product product : products) {
+            buttons.add(button(product.name + " - $" + money(product.price), player,
+                    () -> confirm(player, product)));
         }
+        player.showDialog(createDialog(category, "Select an item to buy.", buttons));
+    }
 
+    private void confirm(Player player, Product product) {
+        List<ActionButton> buttons = List.of(
+                button("Confirm - $" + money(product.price), player, () -> purchase(player, product)),
+                button("Cancel", player, () -> open(player))
+        );
+        player.showDialog(createDialog("Confirm Purchase",
+                product.amount + "x " + product.name + " for $" + money(product.price) + "?", buttons));
+    }
+
+    private void purchase(Player player, Product product) {
+        if (!player.isOnline() || !plugin.isEnabled()) return;
         if (!hasRoom(player, product.material, product.amount)) {
-            player.sendMessage(color("&cYour inventory does not have enough space."));
+            player.sendMessage(Component.text("Your inventory does not have enough space."));
             return;
         }
-
         EconomyAccess economy = EconomyAccess.find();
         if (economy == null) {
-            player.sendMessage(color(plugin.getConfig().getString(
-                    "quick-shop.no-economy-message",
-                    "&cShop requires Vault and a compatible economy plugin.")));
+            player.sendMessage(Component.text(plugin.getConfig().getString(
+                    "quick-shop.no-economy-message", "Vault economy is not available.")));
             return;
         }
-
         if (!economy.has(player, product.price)) {
-            player.sendMessage(color(plugin.getConfig().getString(
-                    "quick-shop.insufficient-funds-message", "&cYou do not have enough money.")));
+            player.sendMessage(Component.text(plugin.getConfig().getString(
+                    "quick-shop.insufficient-funds-message", "You do not have enough money.")));
             return;
         }
-
         if (!economy.withdraw(player, product.price)) {
-            player.sendMessage(color("&cPayment failed. Please try again."));
+            player.sendMessage(Component.text("Payment failed. Please try again."));
             return;
         }
-
-        Map<Integer, ItemStack> leftovers = player.getInventory().addItem(
-                new ItemStack(product.material, product.amount));
+        Map<Integer, org.bukkit.inventory.ItemStack> leftovers = player.getInventory().addItem(
+                new org.bukkit.inventory.ItemStack(product.material, product.amount));
         if (!leftovers.isEmpty()) {
             economy.deposit(player, product.price);
-            player.sendMessage(color("&cPurchase cancelled: inventory is full."));
+            player.sendMessage(Component.text("Purchase cancelled: inventory is full."));
             return;
         }
-
-        String message = plugin.getConfig().getString(
-                "quick-shop.purchase-message", "&aPurchased {amount}x {item} for {price}.");
+        String message = plugin.getConfig().getString("quick-shop.purchase-message",
+                "&aPurchased {amount}x {item} for {price}.");
         message = message.replace("{amount}", String.valueOf(product.amount))
-                .replace("{item}", product.displayName)
-                .replace("{price}", String.format(java.util.Locale.US, "%.2f", product.price));
-        player.sendMessage(color(message));
+                .replace("{item}", product.name).replace("{price}", money(product.price));
+        player.sendMessage(LegacyComponentSerializer.legacyAmpersand().deserialize(message));
+    }
+
+    private Map<String, List<Product>> loadProducts() {
+        Map<String, List<Product>> result = new LinkedHashMap<>();
+        ConfigurationSection items = plugin.getConfig().getConfigurationSection("quick-shop.items");
+        if (items == null) return result;
+        for (String key : items.getKeys(false)) {
+            ConfigurationSection section = items.getConfigurationSection(key);
+            if (section == null) continue;
+            Material material = Material.matchMaterial(section.getString("material", ""));
+            int amount = section.getInt("amount", 1);
+            double price = section.getDouble("price", 0);
+            if (material == null || material.isAir() || amount < 1 || amount > 2304
+                    || !Double.isFinite(price) || price <= 0) continue;
+            String name = section.getString("name", key);
+            String category = section.getString("category", "General");
+            result.computeIfAbsent(category, ignored -> new ArrayList<>())
+                    .add(new Product(material, amount, price, name));
+        }
+        return result;
+    }
+
+    private ActionButton button(String label, Player owner, Runnable action) {
+        ClickCallback.Options options = ClickCallback.Options.builder()
+                .uses(1).lifetime(Duration.ofMinutes(2)).build();
+        return ActionButton.builder(Component.text(label)).width(220)
+                .action(DialogAction.customClick((response, audience) -> {
+                    if (!(audience instanceof Player clicked)) return;
+                    Bukkit.getScheduler().runTask(plugin, () -> {
+                        if (plugin.isEnabled() && clicked.isOnline()
+                                && clicked.getUniqueId().equals(owner.getUniqueId())) action.run();
+                    });
+                }, options)).build();
+    }
+
+    private Dialog createDialog(String title, String description, List<ActionButton> buttons) {
+        DialogBase base = DialogBase.builder(Component.text(title))
+                .canCloseWithEscape(true).pause(false)
+                .afterAction(DialogBase.DialogAfterAction.WAIT_FOR_RESPONSE)
+                .body(List.of(DialogBody.plainMessage(Component.text(description))))
+                .build();
+        return Dialog.create(factory -> factory.empty().base(base)
+                .type(DialogType.multiAction(buttons, null, 2)));
     }
 
     private boolean hasRoom(Player player, Material material, int amount) {
         int remaining = amount;
-        for (ItemStack stack : player.getInventory().getStorageContents()) {
-            if (stack == null || stack.getType().isAir()) {
-                remaining -= material.getMaxStackSize();
-            } else if (stack.isSimilar(new ItemStack(material))) {
+        for (org.bukkit.inventory.ItemStack stack : player.getInventory().getStorageContents()) {
+            if (stack == null || stack.getType().isAir()) remaining -= material.getMaxStackSize();
+            else if (stack.getType() == material)
                 remaining -= Math.max(0, stack.getMaxStackSize() - stack.getAmount());
-            }
             if (remaining <= 0) return true;
         }
-        return remaining <= 0;
+        return false;
     }
 
-    private static String color(String text) {
-        return ChatColor.translateAlternateColorCodes('&', text == null ? "" : text);
+    private static String money(double value) {
+        return String.format(Locale.US, "%.2f", value);
     }
 
-    private static final class ShopHolder implements InventoryHolder {
-        private Inventory inventory;
-        private final Map<Integer, Product> products = new HashMap<>();
-        @Override public Inventory getInventory() { return inventory; }
-    }
-
-    private record Product(Material material, int amount, double price, String displayName) {}
+    private record Product(Material material, int amount, double price, String name) {}
 
     private static final class EconomyAccess {
         private final Object provider;
-        private final Class<?> offlinePlayerClass;
-
-        private EconomyAccess(Object provider, Class<?> offlinePlayerClass) {
-            this.provider = provider;
-            this.offlinePlayerClass = offlinePlayerClass;
-        }
+        private EconomyAccess(Object provider) { this.provider = provider; }
 
         static EconomyAccess find() {
             try {
-                Class<?> economyClass = Class.forName("net.milkbowl.vault.economy.Economy");
-                RegisteredServiceProvider<?> registration = Bukkit.getServicesManager().getRegistration(economyClass);
-                if (registration == null) return null;
-                return new EconomyAccess(registration.getProvider(), OfflinePlayer.class);
+                Class<?> type = Class.forName("net.milkbowl.vault.economy.Economy");
+                RegisteredServiceProvider<?> registration = Bukkit.getServicesManager().getRegistration(type);
+                return registration == null ? null : new EconomyAccess(registration.getProvider());
             } catch (ReflectiveOperationException | RuntimeException exception) {
                 return null;
             }
         }
 
-        boolean has(Player player, double amount) {
+        boolean has(OfflinePlayer player, double amount) {
             try {
-                Method method = provider.getClass().getMethod("has", offlinePlayerClass, double.class);
-                return (boolean) method.invoke(provider, player, amount);
-            } catch (ReflectiveOperationException exception) {
-                return false;
-            }
+                return Boolean.TRUE.equals(provider.getClass()
+                        .getMethod("has", OfflinePlayer.class, double.class).invoke(provider, player, amount));
+            } catch (ReflectiveOperationException exception) { return false; }
         }
 
-        boolean withdraw(Player player, double amount) {
+        boolean withdraw(OfflinePlayer player, double amount) {
             try {
                 Object response = provider.getClass()
-                        .getMethod("withdrawPlayer", offlinePlayerClass, double.class)
+                        .getMethod("withdrawPlayer", OfflinePlayer.class, double.class)
                         .invoke(provider, player, amount);
-                return (boolean) response.getClass().getMethod("transactionSuccess").invoke(response);
-            } catch (ReflectiveOperationException exception) {
-                return false;
-            }
+                return Boolean.TRUE.equals(response.getClass().getMethod("transactionSuccess").invoke(response));
+            } catch (ReflectiveOperationException exception) { return false; }
         }
 
-        void deposit(Player player, double amount) {
+        void deposit(OfflinePlayer player, double amount) {
             try {
-                provider.getClass()
-                        .getMethod("depositPlayer", offlinePlayerClass, double.class)
+                provider.getClass().getMethod("depositPlayer", OfflinePlayer.class, double.class)
                         .invoke(provider, player, amount);
-            } catch (ReflectiveOperationException ignored) {
-            }
+            } catch (ReflectiveOperationException ignored) { }
         }
     }
 }

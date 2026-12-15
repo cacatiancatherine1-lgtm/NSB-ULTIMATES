@@ -1,19 +1,23 @@
-
 name: NSB-ULTIMATE
 version: 1.0.0
 main: com.nsb.ultimate.NSBUltimate
-api-version: '26.3'
+api-version: '1.21'
 author: NSB
-description: Ultimate server management plugin
+description: NSB-ULTIMATE server plugin
+softdepend:
+  - Vault
+  - floodgate
 
 commands:
   nsb:
     description: Main NSB-ULTIMATE command
-    usage: /nsb
+    usage: /nsb [reload]
     permission: nsb.admin
+  shop:
+    description: Open the NSB Quick Shop
+    usage: /shop
 
 permissions:
   nsb.admin:
-    description: Access NSB-ULTIMATE commands
+    description: Access NSB-ULTIMATE admin commands
     default: op
-    

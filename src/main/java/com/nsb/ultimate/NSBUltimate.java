@@ -11,7 +11,6 @@ public final class NSBUltimate extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         quickShopManager = new QuickShopManager(this);
-        getServer().getPluginManager().registerEvents(quickShopManager, this);
 
         PluginCommand nsbCommand = getCommand("nsb");
         PluginCommand shopCommand = getCommand("shop");

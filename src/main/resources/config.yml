@@ -1,4 +1,56 @@
-# NSB-ULTIMATE default configuration
-
+# NSB-ULTIMATE configuration
 settings:
   prefix: "&b&lNSB-ULTIMATE &8»"
+
+quick-shop:
+  title: "&8Quick Shop"
+  size: 54
+  no-economy-message: "&cShop requires Vault and a compatible economy plugin."
+  insufficient-funds-message: "&cYou do not have enough money."
+  purchase-message: "&aPurchased &f{amount}x {item} &afor &e$ {price}&a."
+  items:
+    stone:
+      slot: 10
+      material: STONE
+      amount: 16
+      price: 25.0
+      name: "&fStone x16"
+      lore:
+        - "&7Click to purchase"
+        - "&aPrice: $25"
+    oak_planks:
+      slot: 11
+      material: OAK_PLANKS
+      amount: 16
+      price: 35.0
+      name: "&6Oak Planks x16"
+      lore:
+        - "&7Click to purchase"
+        - "&aPrice: $35"
+    iron_ingot:
+      slot: 12
+      material: IRON_INGOT
+      amount: 8
+      price: 120.0
+      name: "&fIron Ingots x8"
+      lore:
+        - "&7Click to purchase"
+        - "&aPrice: $120"
+    golden_apple:
+      slot: 13
+      material: GOLDEN_APPLE
+      amount: 1
+      price: 250.0
+      name: "&6Golden Apple"
+      lore:
+        - "&7Click to purchase"
+        - "&aPrice: $250"
+    diamond:
+      slot: 14
+      material: DIAMOND
+      amount: 1
+      price: 500.0
+      name: "&bDiamond"
+      lore:
+        - "&7Click to purchase"
+        - "&aPrice: $500"

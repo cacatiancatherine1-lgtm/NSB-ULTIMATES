@@ -116,7 +116,7 @@ public final class QuickShopManager {
     private ActionButton button(String label, Player owner, Runnable action) {
         ClickCallback.Options options = ClickCallback.Options.builder()
                 .uses(1).lifetime(Duration.ofMinutes(2)).build();
-        return ActionButton.builder(Component.text(label)).width(220)
+        return ActionButton.builder(LegacyComponentSerializer.legacyAmpersand().deserialize(label)).width(220)
                 .action(DialogAction.customClick((response, audience) -> {
                     if (!(audience instanceof Player clicked)) return;
                     Bukkit.getScheduler().runTask(plugin, () -> {

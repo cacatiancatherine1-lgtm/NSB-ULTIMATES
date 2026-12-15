@@ -1,38 +1,19 @@
 
 package com.nsb.ultimate;
 
-import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
-import org.bukkit.command.CommandSender;
+import org.bukkit.plugin.java.JavaPlugin;
 
-public class NSBCommand implements CommandExecutor {
+public final class NSBUltimate extends JavaPlugin {
 
-    private final NSBUltimate plugin;
+    @Override
+    public void onEnable() {
+        getCommand("nsb").setExecutor(new NSBCommand());
 
-    public NSBCommand(NSBUltimate plugin) {
-        this.plugin = plugin;
+        getLogger().info("NSB-ULTIMATE enabled!");
     }
 
     @Override
-    public boolean onCommand(
-            CommandSender sender,
-            Command command,
-            String label,
-            String[] args
-    ) {
-        if (!sender.hasPermission("nsb.admin")) {
-            sender.sendMessage("§cNo permission!");
-            return true;
-        }
-
-        if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
-            plugin.reloadConfig();
-            sender.sendMessage("§aNSB-ULTIMATE reloaded!");
-            return true;
-        }
-
-        sender.sendMessage("§b§lNSB-ULTIMATE");
-        sender.sendMessage("§7/nsb reload");
-        return true;
+    public void onDisable() {
+        getLogger().info("NSB-ULTIMATE disabled!");
     }
 }

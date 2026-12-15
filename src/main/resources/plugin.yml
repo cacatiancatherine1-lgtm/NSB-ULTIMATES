@@ -2,5 +2,18 @@
 name: NSB-ULTIMATE
 version: 1.0.0
 main: com.nsb.ultimate.NSBUltimate
+api-version: '26.3'
 author: NSB
 description: Ultimate server management plugin
+
+commands:
+  nsb:
+    description: Main NSB-ULTIMATE command
+    usage: /nsb
+    permission: nsb.admin
+
+permissions:
+  nsb.admin:
+    description: Access NSB-ULTIMATE commands
+    default: op
+    

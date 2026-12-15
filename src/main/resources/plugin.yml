@@ -1,12 +1,11 @@
 name: NSB-ULTIMATE
 version: 1.0.0
 main: com.nsb.ultimate.NSBUltimate
-api-version: '1.21'
+api-version: '26.3'
 author: NSB
 description: NSB-ULTIMATE server plugin
 softdepend:
   - Vault
-  - floodgate
 
 commands:
   nsb:

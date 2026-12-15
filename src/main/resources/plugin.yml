@@ -1,0 +1,6 @@
+
+name: NSB-ULTIMATE
+version: 1.0.0
+main: com.nsb.ultimate.NSBUltimate
+author: NSB
+description: Ultimate server management plugin

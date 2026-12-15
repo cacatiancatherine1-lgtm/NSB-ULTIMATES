@@ -7,8 +7,9 @@ public final class NSBUltimate extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        PluginCommand nsbCommand = getCommand("nsb");
+        saveDefaultConfig();
 
+        PluginCommand nsbCommand = getCommand("nsb");
         if (nsbCommand == null) {
             getLogger().severe("Command 'nsb' is missing from plugin.yml!");
             getServer().getPluginManager().disablePlugin(this);
@@ -16,7 +17,6 @@ public final class NSBUltimate extends JavaPlugin {
         }
 
         nsbCommand.setExecutor(new NSBCommand(this));
-
         getLogger().info("NSB-ULTIMATE enabled!");
     }
 

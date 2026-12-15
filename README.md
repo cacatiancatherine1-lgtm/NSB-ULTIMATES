@@ -26,6 +26,11 @@ target/NSB-ULTIMATE.jar
 
 - `/nsb` — show the plugin help
 - `/nsb reload` — reload the plugin configuration
+- `/shop` — open the Java Edition Quick Shop dialog (buy-only; requires Vault and a compatible economy provider)
+
+## Quick Shop
+
+The Quick Shop uses the Leaf/Paper Dialog API and reads products from `quick-shop.items` in `config.yml`. It supports buying only; there is no sell option. A Vault-compatible economy provider is required for purchases.
 
 ## Permissions
 

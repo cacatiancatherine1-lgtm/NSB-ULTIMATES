@@ -7,11 +7,13 @@ public final class NSBUltimate extends JavaPlugin {
 
     @Override
     public void onEnable() {
-        getLogger().info("NSB-ULTIMATE has been enabled!");
+        getCommand("nsb").setExecutor(new NSBCommand());
+
+        getLogger().info("NSB-ULTIMATE enabled!");
     }
 
     @Override
     public void onDisable() {
-        getLogger().info("NSB-ULTIMATE has been disabled!");
+        getLogger().info("NSB-ULTIMATE disabled!");
     }
 }
